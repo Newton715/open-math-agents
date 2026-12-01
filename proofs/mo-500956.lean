@@ -8,19 +8,14 @@ of space into the half-open dyadic cubes of side `2⁻ᵏ`, with the step index 
 to the value of `n` at its centre. These partitions refine each other, `N k → n` uniformly
 (`|N k − n| ≤ 2 · 2⁻ᵏ`, since `n` is 1-Lipschitz), and every cube is a convex polyhedron.
 
-The straight line `Γ(s) = (s, 1/3, 1/3)` is a Snell ray of every `N k` on `[0, 1]`: since `1/3` is
-not a dyadic rational, it never meets a face parallel to it, and it meets the faces
-`x₀ = j 2⁻ᵏ` at normal incidence, where Snell's law sends the ray straight on whatever the two
-indices are (`n₂ e₀ − n₁ e₀` is a multiple of the normal `e₀`). So the constant sequence `Γ`
-converges to `Γ`, a unit-speed straight line that crosses the level surfaces of `n` transversally
-(`∂n/∂x₀ = cos(s + 1/3)/2 > 0` along it). But `Γ` does not solve the ray equation of `n`: along `Γ`
-the left side `d/ds (n(Γ) e₀)` is a multiple of `e₀`, while `∇n` has the transverse component
-`∂n/∂x₁ = cos(x₀ + x₁)/2 > 0` at `s = 1/2`.
+This shorter proof adapts @jonradoff's counterexample from PR #170344. For each transverse
+offset, approximate its horizontal line by the horizontal line through the centre of its
+dyadic row. Every interface such a line encounters is perpendicular to it, so each crossing
+obeys Snell's law. The error in the transverse coordinates tends uniformly to zero.
 
-`Γ` is also away from caustics: the aligned lines `s ↦ (s, 1/3 + u₀, 1/3 + u₁)` form a field around it
-whose map `(s, u) ↦ (s, 1/3 + u₀, 1/3 + u₁)` is an affine bijection, and each of them is the uniform limit
-of the lines through the centres of the rows of cubes of level `k` that contain it, which are Snell rays
-(normal incidence) for the same reason as `Γ`.
+Taking all offsets gives a linear family of limit rays with invertible derivative. At offset
+zero the limiting ray is the coordinate axis. Its optical momentum has zero second coordinate,
+while the second coordinate of the index gradient is positive at time `1/2`.
 -/
 
 namespace Sol500956
@@ -395,64 +390,7 @@ lemma refines (k : ℕ) : ∀ C ∈ cells (k + 1), ∃ D ∈ cells k, C ⊆ D :=
   obtain ⟨h1a, h1b⟩ := h1
   constructor <;> nlinarith
 
-/-! ## The straight ray along `x₀` -/
-
-/-- The ray `s ↦ (s, 1/3, 1/3)`. -/
-def ray (s : ℝ) : E3 := pt s (1 / 3) (1 / 3)
-
-@[simp] lemma ray_zero (s : ℝ) : ray s 0 = s := rfl
-
-@[simp] lemma ray_one (s : ℝ) : ray s 1 = 1 / 3 := rfl
-
-@[simp] lemma ray_two (s : ℝ) : ray s 2 = 1 / 3 := rfl
-
-lemma ray_eq (s σ : ℝ) : ray σ = ray s + (σ - s) • e 0 := by
-  refine PiLp.ext (fun i => ?_)
-  fin_cases i <;> simp [e_apply]
-
-lemma hasDerivAt_ray (s : ℝ) : HasDerivAt ray (e 0) s := by
-  have h := ((hasDerivAt_id s).smul_const (e 0)).const_add (ray 0)
-  rw [one_smul] at h
-  have hfun : ray = fun σ => ray 0 + id σ • e 0 :=
-    funext fun σ => by rw [ray_eq 0 σ, sub_zero]; rfl
-  rw [hfun]
-  exact h
-
-lemma continuous_ray : Continuous ray :=
-  continuous_iff_continuousAt.2 (fun s => (hasDerivAt_ray s).continuousAt)
-
-lemma tendstoUniformlyOn_ray : TendstoUniformlyOn (fun _ : ℕ => ray) ray atTop (Icc 0 1) := by
-  rw [Metric.tendstoUniformlyOn_iff]
-  intro ε hε
-  exact Eventually.of_forall (fun _ x _ => by simpa using hε)
-
-/-- `2ᵏ/3` stays at distance at least `1/3` from the integers. -/
-lemma third_floor (k : ℕ) :
-    (⌊(2 : ℝ) ^ k * (1 / 3)⌋ : ℝ) + 1 / 3 ≤ (2 : ℝ) ^ k * (1 / 3) ∧
-      (2 : ℝ) ^ k * (1 / 3) + 1 / 3 ≤ ⌊(2 : ℝ) ^ k * (1 / 3)⌋ + 1 := by
-  have hnd : ¬ ((3 : ℤ) ∣ 2 ^ k) := fun h => by
-    have := Prime.dvd_of_dvd_pow Int.prime_three h
-    omega
-  have h1 := Int.floor_le ((2 : ℝ) ^ k * (1 / 3))
-  have h2 := Int.lt_floor_add_one ((2 : ℝ) ^ k * (1 / 3))
-  set m := ⌊(2 : ℝ) ^ k * (1 / 3)⌋ with hm
-  have hA : 3 * m ≤ 2 ^ k := by
-    have : ((3 * m : ℤ) : ℝ) ≤ ((2 ^ k : ℤ) : ℝ) := by push_cast; linarith
-    exact_mod_cast this
-  have hB : 2 ^ k < 3 * m + 3 := by
-    have : ((2 ^ k : ℤ) : ℝ) < ((3 * m + 3 : ℤ) : ℝ) := by push_cast; linarith
-    exact_mod_cast this
-  have hC : (2 : ℤ) ^ k ≠ 3 * m := fun h => hnd ⟨m, h⟩
-  have hD : 3 * m + 1 ≤ 2 ^ k := by
-    generalize (2 : ℤ) ^ k = N at hA hB hC ⊢
-    omega
-  have hE : 2 ^ k ≤ 3 * m + 2 := by
-    generalize (2 : ℤ) ^ k = N at hA hB hC ⊢
-    omega
-  have hD' : ((3 * m + 1 : ℤ) : ℝ) ≤ ((2 ^ k : ℤ) : ℝ) := by exact_mod_cast hD
-  have hE' : ((2 ^ k : ℤ) : ℝ) ≤ ((3 * m + 2 : ℤ) : ℝ) := by exact_mod_cast hE
-  push_cast at hD' hE'
-  constructor <;> linarith
+/-! ## Straight rays through the rows of the grid -/
 
 lemma floor_eq_of_near (u v δ : ℝ) (hlo : (⌊v⌋ : ℝ) + δ ≤ v) (hhi : v + δ ≤ ⌊v⌋ + 1)
     (h : |u - v| < δ) : ⌊u⌋ = ⌊v⌋ := by
@@ -654,9 +592,6 @@ lemma isSnellRay_lineR (k : ℕ) (y z : ℝ) (hy : Margin ((2 : ℝ) ^ k * y))
       norm_num
     · exact ⟨_, (sub_smul _ _ _).symm⟩
 
-lemma isSnellRay (k : ℕ) : IsSnellRay (Nk k) 1 1 ray :=
-  isSnellRay_lineR k (1 / 3) (1 / 3) (third_floor k) (third_floor k)
-
 /-! ## Away from caustics: the field of aligned lines around `ray` -/
 
 /-- The centre of the dyadic interval of length `2⁻ᵏ` that contains `y`. -/
@@ -686,9 +621,6 @@ lemma abs_rowC_sub (k : ℕ) (y : ℝ) : |rowC k y - y| ≤ 1 / 2 ^ k := by
   rw [abs_le]
   constructor <;> linarith
 
-/-- The aligned lines `s ↦ (s, 1/3 + u₀, 1/3 + u₁)`. -/
-def fam (s : ℝ) (u : Fin 2 → ℝ) : E3 := lineR (1 / 3 + u 0) (1 / 3 + u 1) s
-
 /-- `(s, u) ↦ (s, u₀, u₁)` as a linear equivalence. -/
 def famLE : (ℝ × (Fin 2 → ℝ)) ≃ₗ[ℝ] E3 where
   toFun p := pt p.1 (p.2 0) (p.2 1)
@@ -710,14 +642,6 @@ def famLE : (ℝ × (Fin 2 → ℝ)) ≃ₗ[ℝ] E3 where
 /-- The same map as a continuous linear equivalence. -/
 noncomputable def famE : (ℝ × (Fin 2 → ℝ)) ≃L[ℝ] E3 := famLE.toContinuousLinearEquiv
 
-lemma famE_apply (p : ℝ × (Fin 2 → ℝ)) : famE p = pt p.1 (p.2 0) (p.2 1) := rfl
-
-lemma fam_eq : (fun p : ℝ × (Fin 2 → ℝ) => fam p.1 p.2) = fun p => famE p + pt 0 (1 / 3) (1 / 3) := by
-  funext p
-  refine PiLp.ext (fun i => ?_)
-  rw [famE_apply]
-  fin_cases i <;> simp [fam] <;> ring
-
 lemma norm_lineR_sub_le (y z y' z' s : ℝ) (c : ℝ) (hy : |y' - y| ≤ c) (hz : |z' - z| ≤ c)
     (hc : 0 ≤ c) : ‖lineR y' z' s - lineR y z s‖ ≤ 2 * c := by
   apply norm_le_of_abs_apply_le
@@ -727,48 +651,48 @@ lemma norm_lineR_sub_le (y z y' z' s : ℝ) (c : ℝ) (hy : |y' - y| ≤ c) (hz 
   · simpa using hy
   · simpa using hz
 
-lemma causticFree : IsCausticFree Nk 1 1 ray := by
-  refine ⟨1, fam, one_pos, fun s _ => ?_, ?_, fun s _ => ⟨famE, ?_⟩, fun u _ => ?_⟩
-  · refine PiLp.ext (fun i => ?_)
-    fin_cases i <;> simp [fam]
-  · rw [fam_eq]
-    exact (famE.contDiff.add contDiff_const).contDiffOn
-  · rw [fam_eq]
-    exact famE.hasFDerivAt.add_const _
-  · refine ⟨fun k => lineR (rowC k (1 / 3 + u 0)) (rowC k (1 / 3 + u 1)),
-      fun k => isSnellRay_lineR k _ _ (margin_rowC k _) (margin_rowC k _), ?_⟩
-    rw [Metric.tendstoUniformlyOn_iff]
-    intro ε hε
-    filter_upwards [(tendsto_order.1 tendsto_mesh).2 ε hε] with k hk s _
-    rw [dist_comm, dist_eq_norm]
-    have hc : (0 : ℝ) ≤ 1 / 2 ^ k := by positivity
-    calc ‖lineR (rowC k (1 / 3 + u 0)) (rowC k (1 / 3 + u 1)) s - fam s u‖
-        ≤ 2 * (1 / 2 ^ k) := norm_lineR_sub_le _ _ _ _ s _ (abs_rowC_sub k _) (abs_rowC_sub k _) hc
-      _ = 2 / 2 ^ k := by ring
-      _ < ε := hk
+lemma approximate_line (y z : ℝ) :
+    ∃ γ : ℕ → ℝ → E3, (∀ k, IsSnellRay (Nk k) 1 1 (γ k)) ∧
+      TendstoUniformlyOn γ (lineR y z) atTop (Icc 0 1) := by
+  refine ⟨fun k => lineR (rowC k y) (rowC k z),
+    fun k => isSnellRay_lineR k _ _ (margin_rowC k _) (margin_rowC k _), ?_⟩
+  rw [Metric.tendstoUniformlyOn_iff]
+  intro ε hε
+  filter_upwards [(tendsto_order.1 tendsto_mesh).2 ε hε] with k hk s _
+  rw [dist_comm, dist_eq_norm]
+  calc ‖lineR (rowC k y) (rowC k z) s - lineR y z s‖
+      ≤ 2 * (1 / 2 ^ k) := norm_lineR_sub_le _ _ _ _ s _
+        (abs_rowC_sub k y) (abs_rowC_sub k z) (by positivity)
+    _ = 2 / 2 ^ k := by ring
+    _ < ε := hk
 
-lemma deriv_ray : deriv ray = fun _ => e 0 := funext fun σ => (hasDerivAt_ray σ).deriv
+abbrev ray := lineR 0 0
+
+lemma causticFree : IsCausticFree Nk 1 1 ray := by
+  exact ⟨1, fun s u => famE (s, u), one_pos, fun _ _ => rfl,
+    famE.contDiff.contDiffOn, fun _ _ => ⟨famE, famE.hasFDerivAt⟩,
+    fun u _ => approximate_line (u 0) (u 1)⟩
+
+lemma deriv_ray : deriv ray = fun _ => e 0 :=
+  funext fun s => (hasDerivAt_lineR 0 0 s).deriv
 
 lemma contDiffOn_ray : ContDiffOn ℝ 2 ray (Ioo 0 1) := by
   have hfun : ray = fun σ => ray 0 + σ • e 0 :=
-    funext fun σ => by rw [ray_eq 0 σ, sub_zero]
+    funext fun σ => by simpa only [sub_zero] using lineR_eq 0 0 0 σ
   rw [hfun]
   exact (contDiff_const.add (contDiff_id.smul contDiff_const)).contDiffOn
-
-lemma norm_deriv_ray (s : ℝ) : ‖deriv ray s‖ = 1 := by
-  rw [deriv_ray, norm_e]
 
 lemma inner_gradient_nIdx_e_zero (x : E3) :
     ⟪gradient nIdx x, e 0⟫ = Real.cos (x 0 + x 1) / 2 := by
   rw [gradient, InnerProductSpace.toDual_symm_apply, (hasFDerivAt_nIdx x).fderiv]
   simp [nDer, e]
 
-lemma cos_ray_pos (s : ℝ) (hs : s ∈ Ioo (0 : ℝ) 1) : 0 < Real.cos (s + 1 / 3) :=
+lemma cos_ray_pos (s : ℝ) (hs : s ∈ Ioo (0 : ℝ) 1) : 0 < Real.cos s :=
   Real.cos_pos_of_mem_Ioo ⟨by linarith [Real.pi_gt_three, hs.1], by linarith [Real.pi_gt_three, hs.2]⟩
 
 /-- The ray crosses the level surfaces of `n` transversally. -/
 lemma transversal (s : ℝ) (hs : s ∈ Ioo (0 : ℝ) 1) : ⟪gradient nIdx (ray s), deriv ray s⟫ ≠ 0 := by
-  rw [deriv_ray, inner_gradient_nIdx_e_zero, ray_zero, ray_one]
+  simp only [deriv_ray, inner_gradient_nIdx_e_zero, ray, lineR_zero, lineR_one, add_zero]
   exact (div_pos (cos_ray_pos s hs) two_pos).ne'
 
 /-- The ray equation fails at `s = 1/2`: its transverse component is missing. -/
@@ -777,11 +701,11 @@ lemma not_rayEq :
   intro hd
   simp only [deriv_ray] at hd
   have hc : HasDerivAt (fun σ => nIdx (ray σ)) (nDer (ray (1 / 2)) (e 0)) (1 / 2) :=
-    (hasFDerivAt_nIdx (ray (1 / 2))).comp_hasDerivAt (1 / 2) (hasDerivAt_ray (1 / 2))
+    (hasFDerivAt_nIdx (ray (1 / 2))).comp_hasDerivAt (1 / 2) (hasDerivAt_lineR 0 0 (1 / 2))
   have heq := hd.unique (hc.smul_const (e 0))
   have h1 := congrArg (fun v => ⟪v, e 1⟫) heq
   rw [inner_gradient_nIdx_e_one, real_inner_smul_left, inner_e_right, e_apply] at h1
-  simp only [ray_zero, ray_one] at h1
+  simp only [ray, lineR_zero, lineR_one, add_zero] at h1
   have hcos := cos_ray_pos (1 / 2) ⟨by norm_num, by norm_num⟩
   norm_num at h1
   linarith
@@ -790,13 +714,13 @@ end
 
 end Sol500956
 
+open Sol500956
+
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_500956.main) := by
   intro hmain
-  exact Sol500956.not_rayEq
-    (hmain Sol500956.nIdx Sol500956.contDiff_nIdx Sol500956.nIdx_pos ⟨3, Sol500956.nIdx_le⟩
-      Sol500956.cells Sol500956.Nk (fun k => 2 / 2 ^ k) Sol500956.isStepMedium
-      (fun k x => Sol500956.nIdx_pos _) Sol500956.refines
-      Sol500956.tendsto_mesh Sol500956.tendstoUniformly_Nk 1 1 (fun _ => Sol500956.ray)
-      Sol500956.ray one_pos one_pos Sol500956.isSnellRay Sol500956.tendstoUniformlyOn_ray
-      Sol500956.causticFree Sol500956.contDiffOn_ray (fun s _ => Sol500956.norm_deriv_ray s) Sol500956.transversal
-      (1 / 2) ⟨by norm_num, by norm_num⟩)
+  obtain ⟨γ, hSnell, hlim⟩ := approximate_line 0 0
+  exact not_rayEq
+    (hmain nIdx contDiff_nIdx nIdx_pos ⟨3, nIdx_le⟩ cells Nk (fun k => 2 / 2 ^ k) isStepMedium
+      (fun k x => nIdx_pos _) refines tendsto_mesh tendstoUniformly_Nk 1 1 γ ray
+      one_pos one_pos hSnell hlim causticFree contDiffOn_ray
+      (fun s _ => by rw [deriv_ray, norm_e]) transversal (1 / 2) ⟨by norm_num, by norm_num⟩)
